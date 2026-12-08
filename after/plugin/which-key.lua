@@ -47,16 +47,6 @@ local mappings = {
   { " fgc", "<cmd>Telescope git_commits<cr>",                                                      desc = "Commits" },
   { " fgb", "<cmd>Telescope git_branches<cr>",                                                     desc = "Branches" },
 
-  -- AI section
-  { " a",   name = "AI" },
-  { " aa",  function() require("opencode").ask("@this: ", { submit = true }) end,                 desc = "Ask" },
-  { " as",  function() require("opencode").select() end,                                            desc = "Select Action" },
-  { " at",  function() require("opencode").toggle() end,                                            desc = "Toggle" },
-  { " ar",  function() return require("opencode").operator("@this ") end,                          desc = "Send Range", expr = true },
-  { " al",  function() return require("opencode").operator("@this ") .. "_" end,                  desc = "Send Line", expr = true },
-  { " au",  function() require("opencode").command("session.half.page.up") end,                     desc = "Scroll Up" },
-  { " ad",  function() require("opencode").command("session.half.page.down") end,                   desc = "Scroll Down" },
-
   -- Buffers section
   { " b",   name = "Buffers" },
   { " bl",  "<cmd>bprev<cr>",                                                                      desc = "Last Buffer" },
@@ -100,17 +90,15 @@ local mappings = {
   { " Gh",  function() require("gitsigns").stage_hunk() end,                                       desc = "Stage hunk under cursor." },
   { " GH",  function() require("gitsigns").reset_hunk() end,                                       desc = "Restore hunk under cursor." },
 
-  -- Claude Code
-  { " a",   name = "AI/Claude Code" },
-  { " ac",  "<cmd>ClaudeCode<cr>",                                                                desc = "Toggle Claude" },
-  { " af",  "<cmd>ClaudeCodeFocus<cr>",                                                           desc = "Focus Claude" },
-  { " ar",  "<cmd>ClaudeCode --resume<cr>",                                                       desc = "Resume Claude" },
-  { " aC",  "<cmd>ClaudeCode --continue<cr>",                                                     desc = "Continue Claude" },
-  { " am",  "<cmd>ClaudeCodeSelectModel<cr>",                                                     desc = "Select Claude model" },
-  { " ab",  "<cmd>ClaudeCodeAdd %<cr>",                                                           desc = "Add current buffer" },
-  { " aa",  "<cmd>ClaudeCodeDiffAccept<cr>",                                                      desc = "Accept diff" },
-  { " ad",  "<cmd>ClaudeCodeDiffDeny<cr>",                                                        desc = "Deny diff" },
-  { " as",  "<cmd>ClaudeCodeSend<cr>",                                                            desc = "Send selection", mode = "v" },
+  -- AI agent diff previews (code-preview.nvim).
+  -- Accept/reject happens in the agent's own CLI; these only drive the preview.
+  { " a",   name = "AI/Code Preview" },
+  { " aq",  "<cmd>CodePreviewCloseDiff<cr>",                                                      desc = "Close diff (also <leader>dq)" },
+  { " as",  "<cmd>CodePreviewStatus<cr>",                                                         desc = "Status (socket/hooks/deps)" },
+  { " av",  "<cmd>CodePreviewToggleVisibleOnly<cr>",                                              desc = "Toggle visible-buffers-only" },
+  { " ah",  "<cmd>checkhealth code-preview<cr>",                                                  desc = "Health check" },
+  { " ai",  "<cmd>CodePreviewInstallClaudeCodeHooks<cr>",                                         desc = "Install Claude Code hooks (this project)" },
+  { " aI",  "<cmd>CodePreviewUninstallClaudeCodeHooks<cr>",                                       desc = "Uninstall Claude Code hooks" },
 
   -- Harpoon
   { " h",   name = "Harpoon" },
@@ -133,7 +121,10 @@ local mappings = {
 
   -- Sidebar
   { " s",   name = "Sidebar" },
-  { " sl",  "<cmd>NvimTreeToggle<cr>",                                                             desc = "Left (nvim-tree)" },
+  { " sl",  "<cmd>Neotree toggle left<cr>",                                                        desc = "Left (neo-tree)" },
+  { " sf",  "<cmd>Neotree reveal left<cr>",                                                        desc = "Reveal current file" },
+  { " sb",  "<cmd>Neotree buffers left<cr>",                                                       desc = "Open buffers" },
+  { " sg",  "<cmd>Neotree git_status left<cr>",                                                    desc = "Git status" },
   { " sr",  "<cmd>Outline<cr>",                                                                    desc = "Right (outline)" },
 
   -- Terminal

@@ -112,19 +112,43 @@ lazy.setup({
     {
       'hrsh7th/cmp-path'
     },
-    -- File explorer (tree)
+    -- File explorer (tree). Replaces nvim-tree: code-preview.nvim decorates
+    -- neo-tree (and only neo-tree) with pending-edit indicators during agent
+    -- sessions, which is the whole reason for the swap.
     {
-      'kyazdani42/nvim-tree.lua',
-      dependencies = { 'kyazdani42/nvim-web-devicons' },
-    },
-    -- File explorer (popup)
-    {
-      'simonmclean/triptych.nvim',
-      event = 'VeryLazy',
+      'nvim-neo-tree/neo-tree.nvim',
+      branch = 'v3.x',
       dependencies = {
-        'nvim-lua/plenary.nvim',       -- required
-        'nvim-tree/nvim-web-devicons', -- optional
-      }
+        'nvim-lua/plenary.nvim',
+        'nvim-tree/nvim-web-devicons',
+        'MunifTanjim/nui.nvim',
+      },
+      lazy = false,
+      opts = {
+        close_if_last_window = true,
+        enable_git_status = true,
+        enable_diagnostics = true,
+        sort_case_insensitive = false, -- was nvim-tree's "case_sensitive" sorter
+        window = {
+          position = 'left',
+          width = 30,
+        },
+        filesystem = {
+          -- oil.nvim owns netrw; neo-tree must not fight it for directory buffers.
+          hijack_netrw_behavior = 'disabled',
+          -- Keep the tree pinned to whatever buffer you're in, so it stays a
+          -- useful ambient view while an agent works.
+          follow_current_file = {
+            enabled = true,
+            leave_dirs_open = true,
+          },
+          filtered_items = {
+            hide_dotfiles = false, -- matches the old `filters.dotfiles = false`
+            hide_gitignored = false,
+          },
+          use_libuv_file_watcher = true, -- pick up agent writes without a manual refresh
+        },
+      },
     },
     {
       'jvgrootveld/telescope-zoxide'
@@ -191,20 +215,6 @@ lazy.setup({
       'folke/snacks.nvim',
       opts = {
         input = {},
-        picker = {
-          actions = {
-            opencode_send = function(...)
-              return require("opencode").snacks_picker_send(...)
-            end,
-          },
-          win = {
-            input = {
-              keys = {
-                ["<a-a>"] = { "opencode_send", mode = { "n", "i" } },
-              },
-            },
-          },
-        },
       },
     },
 
@@ -294,19 +304,79 @@ lazy.setup({
     -- },
 
     -- Claude Code integration
-    {
-      'coder/claudecode.nvim',
-      dependencies = { "folke/snacks.nvim" },
-      config = true,
-      opts = { auto_start = true, terminal = { provider = "none" } },
-    },
-    {
-      "nickjvandyke/opencode.nvim",
-      version = "*",
-      dependencies = {
-        "folke/snacks.nvim",
-      },
-    },
+    -- Disabled in favour of Cannon07/code-preview.nvim (below), which reviews
+    -- agent edits as native diffs. Flip `enabled` back to true to restore the
+    -- tmux-split launcher and the ClaudeCode* commands.
+    -- {
+    --   'coder/claudecode.nvim',
+    --   enabled = false,
+    --   dependencies = { "folke/snacks.nvim" },
+    --   config = true,
+    --   opts = {
+    --     auto_start = true,
+    --     terminal = {
+    --       provider = "external",
+    --       provider_opts = {
+    --         -- Launch Claude Code in a new tmux pane split to the right of nvim.
+    --         -- The new pane inherits the IDE-integration env vars (CLAUDE_CODE_SSE_PORT,
+    --         -- ENABLE_IDE_INTEGRATION, ...) via `tmux -e`, so Claude connects back to
+    --         -- this Neovim instance (send selection, open files, diff review).
+    --         external_terminal_cmd = function(cmd, env)
+    --           if not vim.env.TMUX then
+    --             vim.notify("ClaudeCode: not inside tmux; cannot open tmux split.", vim.log.levels.ERROR)
+    --             return nil
+    --           end
+    --           -- `-h` = split left|right (vertical divider); new pane goes on the right
+    --           -- and is focused by default. `-l 40%` sizes it; `-c` sets its working dir.
+    --           local argv = { "tmux", "split-window", "-h", "-l", "40%", "-c", vim.fn.getcwd() }
+    --           for k, v in pairs(env or {}) do
+    --             vim.list_extend(argv, { "-e", string.format("%s=%s", k, v) })
+    --           end
+    --           argv[#argv + 1] = cmd -- single element -> tmux runs it as one shell-command
+    --           return argv
+    --         end,
+    --       },
+    --     },
+    --   },
+    -- },
+
+    -- Review AI-agent edits as native Neovim diffs before they hit disk.
+    -- Hooks are per-project: run :CodePreviewInstallClaudeCodeHooks once in a
+    -- repo root (writes .claude/settings.local.json), then restart the CLI.
+    -- {
+    --   "Cannon07/code-preview.nvim",
+    --   event = "VeryLazy",
+    --   opts = {
+    --     -- Debug logging -> stdpath("log")/code-preview.log
+    --     debug = true,
+    --     diff = {
+    --       -- vsplit, not tab: the preview opens in the tab you're already on.
+    --       -- With "tab" the diff lands in a background tab you never see while
+    --       -- you're watching the agent in another tmux pane.
+    --       layout = "vsplit", -- "tab" | "vsplit" | "inline"
+    --     },
+    --     neo_tree = {
+    --       -- MUST match the neo-tree window.position below. code-preview
+    --       -- defaults to "right"; mismatched, every reveal spawns a SECOND
+    --       -- tree instead of reusing the sidebar, and the duplicate states
+    --       -- collide on neo-tree's buffer names (E95).
+    --       position = "left",
+    --       -- Safe to leave on now that Bash is out of the hook matcher. The
+    --       -- E95 crashes came from revealing garbage paths: code-preview's
+    --       -- shell parser scanned python heredoc bodies for `>` and read `=>`
+    --       -- arrow functions as redirects, injecting fake files into the tree.
+    --       reveal = true,
+    --       -- Left at the "cwd" default deliberately. reveal_root = "git" passes
+    --       -- `dir` to neo-tree, forcing a filesystem_navigate on every reveal
+    --       -- (the E95 crash path). Only worth revisiting if nvim's cwd is ever
+    --       -- below the repo root.
+    --       reveal_root = "cwd",
+    --     },
+    --   },
+    --   config = function(_, opts)
+    --     require("code-preview").setup(opts)
+    --   end,
+    -- },
 
     -- math in buffer
     {
